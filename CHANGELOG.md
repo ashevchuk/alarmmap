@@ -6,6 +6,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.14] - 2026-12-19
+
 ### Fixed
 
 - The window is redrawn only when its picture changes: on input, new data, a
@@ -196,7 +198,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - Window icon.
 - Installable, relocatable build and an x86-64 AppImage.
 
-[Unreleased]: https://github.com/ashevchuk/alarmmap/compare/v0.2.13...HEAD
+[Unreleased]: https://github.com/ashevchuk/alarmmap/compare/v0.2.14...HEAD
+[0.2.14]: https://github.com/ashevchuk/alarmmap/compare/v0.2.13...v0.2.14
 [0.2.13]: https://github.com/ashevchuk/alarmmap/compare/v0.2.12...v0.2.13
 [0.2.12]: https://github.com/ashevchuk/alarmmap/compare/v0.2.11...v0.2.12
 [0.2.11]: https://github.com/ashevchuk/alarmmap/compare/v0.2.10...v0.2.11
