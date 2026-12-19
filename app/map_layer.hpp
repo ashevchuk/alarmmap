@@ -49,6 +49,9 @@ public:
     // the window without stretching much: a re-render costs a phone a few
     // frames, and the shifted cache carries the gesture.
     void prepare(const alarmmap::MapView& view, double now, bool gestureActive = false);
+    // Whether prepare() has nothing left to redo for the last prepared view:
+    // no settling re-render and no newly arrived tiles to draw.
+    bool settled() const;
     // Draws the cached map as seen in `view`.
     void draw(const alarmmap::MapView& view) const;
     // Fills regions over the drawn map with the highlight colour at the given

@@ -86,6 +86,12 @@ constexpr auto kScreenshotPollInterval = std::chrono::milliseconds(100);
 constexpr double kFramesPerSecond = 30;
 constexpr double kInteractiveFramesPerSecond = 60;
 constexpr double kInteractionHoldSeconds = 1;
+// With nothing animating no frame is drawn; input is polled this often, which
+// bounds the delay of the first frame after a mouse move or key press.
+constexpr auto kIdlePollInterval = std::chrono::milliseconds(50);
+// An idle window is still redrawn this often: without a compositor the window
+// system does not keep the picture of a window that was covered or minimized.
+constexpr double kMaxIdleFrameGapSeconds = 1;
 #ifndef __ANDROID__
 constexpr double kWheelZoomStep = 1.25;
 #endif
@@ -207,6 +213,28 @@ struct Focus {
     std::optional<Vector2> pointer;
     std::optional<std::string> trackId;
 };
+
+// What a frame's picture depends on apart from time.
+struct FrameInputs {
+    MapView view;
+    std::optional<Vector2> pointer;
+    std::optional<std::string> trackId;
+    std::uint64_t dataVersion = 0;
+    std::optional<StatusLine> status;
+    std::optional<std::string> newerVersion;
+};
+
+bool sameFrameInputs(const FrameInputs& a, const FrameInputs& b) {
+    const auto samePointer = [](const std::optional<Vector2>& p, const std::optional<Vector2>& q) {
+        return p.has_value() == q.has_value() && (!p || (p->x == q->x && p->y == q->y));
+    };
+    const auto sameStatus = [](const std::optional<StatusLine>& p, const std::optional<StatusLine>& q) {
+        return p.has_value() == q.has_value() &&
+               (!p || (p->text == q->text && ColorToInt(p->dot) == ColorToInt(q->dot)));
+    };
+    return a.view == b.view && samePointer(a.pointer, b.pointer) && a.trackId == b.trackId &&
+           a.dataVersion == b.dataVersion && sameStatus(a.status, b.status) && a.newerVersion == b.newerVersion;
+}
 
 struct Options {
     std::optional<fs::path> targets;
@@ -567,6 +595,14 @@ public:
     }
 
     bool retaliating(double now) const { return retaliation_ && now < retaliation_->endsAt; }
+
+    // Whether the picture changes with time alone, so the next frame differs
+    // from the last one even without new input or data.
+    bool animating(double now) const {
+        return retaliating(now) || !mapLayer_.settled() || !freshAlertPulses().empty() ||
+               !motion_.markersAt(now).empty() || !motion_.explosionsAt(now).empty() ||
+               !heatQuadsAt(now).empty();
+    }
 
     // Whether `point` on screen falls on Kyiv's label dot.
     bool isCapitalAt(const Camera2D& camera, Vector2 point) const {
@@ -1401,6 +1437,8 @@ int run(const Options& options) {
                     std::chrono::duration<double>(1 / framesPerSecond));
             };
             auto nextFrame = std::chrono::steady_clock::now();
+            std::optional<FrameInputs> drawnInputs;
+            double drawnAt = 0;
             MapView view;
             double lastInteraction = -kInteractionHoldSeconds;
             Focus focus;
@@ -1469,17 +1507,29 @@ int run(const Options& options) {
                     scene.status = describeLiveStatus(liveData, nowSeconds());
                 }
                 if (updateWatch) scene.newerVersion = updateWatch->newerVersion();
+                const FrameInputs inputs{view, focus.pointer, focus.trackId, scene.dataVersion(), scene.status,
+                                         scene.newerVersion};
 #ifdef __ANDROID__
-                renderFrame(scene, heat, icons, view, now, nullptr, focus, touch.active());
+                const bool gestureActive = touch.active();
 #else
-                renderFrame(scene, heat, icons, view, now, nullptr, focus);
+                const bool gestureActive = false;
 #endif
+                const bool frameDue = !drawnInputs || !sameFrameInputs(inputs, *drawnInputs) || gestureActive ||
+                                      scene.animating(now) || now - drawnAt >= kMaxIdleFrameGapSeconds;
+                if (frameDue) {
+                    // EndDrawing inside polls the input for the next iteration.
+                    renderFrame(scene, heat, icons, view, now, nullptr, focus, gestureActive);
+                    drawnInputs = inputs;
+                    drawnAt = now;
+                }
                 const bool interacting = now - lastInteraction < kInteractionHoldSeconds;
+                const auto interval = !frameDue ? kIdlePollInterval
+                                      : interacting ? frameDuration(kInteractiveFramesPerSecond)
+                                                    : frameDuration(kFramesPerSecond);
                 // A late frame resets the schedule instead of rushing to catch up.
-                nextFrame = std::max(
-                    nextFrame + frameDuration(interacting ? kInteractiveFramesPerSecond : kFramesPerSecond),
-                    std::chrono::steady_clock::now());
+                nextFrame = std::max(nextFrame + interval, std::chrono::steady_clock::now());
                 std::this_thread::sleep_until(nextFrame);
+                if (!frameDue) PollInputEvents();
             }
         }
     }

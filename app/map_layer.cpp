@@ -664,6 +664,10 @@ void MapLayer::prepare(const alarmmap::MapView& view, double now, bool gestureAc
     dirty_ = false;
 }
 
+bool MapLayer::settled() const {
+    return rendered_ && !dirty_ && renderedView_ == pendingView_ && renderedTilesVersion_ == tiles_.version();
+}
+
 bool MapLayer::cacheServes(const alarmmap::MapView& view) const {
     const double magnification = view.pixelsPerUnit() / renderedView_.pixelsPerUnit();
     if (magnification > kMaxCacheMagnification || magnification < 1 / kMaxCacheMagnification) return false;

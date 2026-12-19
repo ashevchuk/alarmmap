@@ -6,6 +6,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The window is redrawn only when its picture changes: on input, new data, a
+  changed status line or while something animates. An idle map used to be
+  redrawn 30 times a second and kept a few per cent of a CPU core busy.
+
 ## [0.2.13] - 2026-11-12
 
 ### Changed
