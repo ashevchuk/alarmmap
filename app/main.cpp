@@ -85,6 +85,9 @@ constexpr auto kScreenshotPollInterval = std::chrono::milliseconds(100);
 // while the user interacts and shortly after.
 constexpr double kFramesPerSecond = 30;
 constexpr double kInteractiveFramesPerSecond = 60;
+// Fresh alert pulses, a 2 s wave fading over minutes, look as smooth at this
+// rate; they run often and long enough for the saving to matter.
+constexpr double kPulseFramesPerSecond = 12;
 constexpr double kInteractionHoldSeconds = 1;
 // With nothing animating no frame is drawn; input is polled this often, which
 // bounds the delay of the first frame after a mouse move or key press.
@@ -596,12 +599,15 @@ public:
 
     bool retaliating(double now) const { return retaliation_ && now < retaliation_->endsAt; }
 
-    // Whether the picture changes with time alone, so the next frame differs
-    // from the last one even without new input or data.
-    bool animating(double now) const {
-        return retaliating(now) || !mapLayer_.settled() || !freshAlertPulses().empty() ||
-               !motion_.markersAt(now).empty() || !motion_.explosionsAt(now).empty() ||
-               !heatQuadsAt(now).empty();
+    // Frame rate the picture needs because it changes with time alone, even
+    // without new input or data; none when it stands still.
+    std::optional<double> animationFramesPerSecond(double now) const {
+        if (retaliating(now) || !mapLayer_.settled() || !motion_.markersAt(now).empty() ||
+            !motion_.explosionsAt(now).empty() || !heatQuadsAt(now).empty()) {
+            return kFramesPerSecond;
+        }
+        if (!freshAlertPulses().empty()) return kPulseFramesPerSecond;
+        return std::nullopt;
     }
 
     // Whether `point` on screen falls on Kyiv's label dot.
@@ -1514,8 +1520,10 @@ int run(const Options& options) {
 #else
                 const bool gestureActive = false;
 #endif
-                const bool frameDue = !drawnInputs || !sameFrameInputs(inputs, *drawnInputs) || gestureActive ||
-                                      scene.animating(now) || now - drawnAt >= kMaxIdleFrameGapSeconds;
+                const bool inputsChanged = !drawnInputs || !sameFrameInputs(inputs, *drawnInputs);
+                const std::optional<double> animationFramesPerSecond = scene.animationFramesPerSecond(now);
+                const bool frameDue = inputsChanged || gestureActive || animationFramesPerSecond ||
+                                      now - drawnAt >= kMaxIdleFrameGapSeconds;
                 if (frameDue) {
                     // EndDrawing inside polls the input for the next iteration.
                     renderFrame(scene, heat, icons, view, now, nullptr, focus, gestureActive);
@@ -1523,9 +1531,11 @@ int run(const Options& options) {
                     drawnAt = now;
                 }
                 const bool interacting = now - lastInteraction < kInteractionHoldSeconds;
-                const auto interval = !frameDue ? kIdlePollInterval
-                                      : interacting ? frameDuration(kInteractiveFramesPerSecond)
-                                                    : frameDuration(kFramesPerSecond);
+                const double framesPerSecond =
+                    interacting                       ? kInteractiveFramesPerSecond
+                    : inputsChanged || gestureActive ? kFramesPerSecond
+                                                      : animationFramesPerSecond.value_or(kFramesPerSecond);
+                const auto interval = frameDue ? frameDuration(framesPerSecond) : kIdlePollInterval;
                 // A late frame resets the schedule instead of rushing to catch up.
                 nextFrame = std::max(nextFrame + interval, std::chrono::steady_clock::now());
                 std::this_thread::sleep_until(nextFrame);

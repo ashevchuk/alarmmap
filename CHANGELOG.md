@@ -6,6 +6,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pulses of freshly started alerts are drawn at 12 frames a second instead of
+  30, which looks the same for the slow wave and takes less than half of the
+  CPU time while a pulse runs.
+
 ## [0.2.14] - 2026-12-19
 
 ### Fixed
