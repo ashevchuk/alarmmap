@@ -6,6 +6,8 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.15] - 2026-12-20
+
 ### Changed
 
 - Pulses of freshly started alerts are drawn at 12 frames a second instead of
@@ -204,7 +206,8 @@ project follows [Semantic Versioning](https://semver.org/).
 - Window icon.
 - Installable, relocatable build and an x86-64 AppImage.
 
-[Unreleased]: https://github.com/ashevchuk/alarmmap/compare/v0.2.14...HEAD
+[Unreleased]: https://github.com/ashevchuk/alarmmap/compare/v0.2.15...HEAD
+[0.2.15]: https://github.com/ashevchuk/alarmmap/compare/v0.2.14...v0.2.15
 [0.2.14]: https://github.com/ashevchuk/alarmmap/compare/v0.2.13...v0.2.14
 [0.2.13]: https://github.com/ashevchuk/alarmmap/compare/v0.2.12...v0.2.13
 [0.2.12]: https://github.com/ashevchuk/alarmmap/compare/v0.2.11...v0.2.12
